@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Validação de Certificado</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 30px auto;
+    }
+    .valido {
+      color: green;
+      font-weight: bold;
+    }
+    .invalido {
+      color: red;
+      font-weight: bold;
+    }
+    .code-box {
+      font-family: monospace;
+      background: #f4f4f4;
+      padding: 5px 8px;
+      display: inline-block;
+      border-radius: 4px;
+    }
+    form {
+      margin-bottom: 20px;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+    button {
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>Validação de Certificado</h1>
+
+  <form id="form-validacao">
+    <label>
+      Código do certificado:
+      <input type="text" id="code-input" placeholder="Cole ou digite o código aqui" />
+    </label>
+    <button type="submit">Validar</button>
+  </form>
+
+  <div id="info"></div>
+
+  <script>
+    function getQueryParam(name) {
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    }
+
+    async function consultarCodigo(code) {
+      const infoDiv = document.getElementById("info");
+
+      if (!code) {
+        infoDiv.innerHTML = "<p class='invalido'>Nenhum código informado.</p>";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/validar?code=${encodeURIComponent(code)}`);
+        const json = await res.json();
+
+        if (!res.ok || !json.valido) {
+          infoDiv.innerHTML = `
+            <p class="invalido">Certificado inválido ou não encontrado.</p>
+            <p><strong>Mensagem:</strong> ${json.mensagem || "Código inválido."}</p>
+            <p><strong>Código:</strong> <span class="code-box">${code}</span></p>
+          `;
+          return;
+        }
+
+        const dados = json.dados;
+
+        infoDiv.innerHTML = `
+          <p class="valido">Certificado VÁLIDO ✅</p>
+          <p><strong>Código:</strong> <span class="code-box">${dados.code}</span></p>
+          <p><strong>Nome:</strong> ${dados.nome}</p>
+          <p><strong>Curso:</strong> ${dados.curso}</p>
+          <p><strong>Data:</strong> ${dados.data}</p>
+        `;
+      } catch (err) {
+        console.error(err);
+        infoDiv.innerHTML = "<p class='invalido'>Erro ao validar o certificado.</p>";
+      }
+    }
+
+    // Quando abrir a página, tenta validar o code da URL, se existir
+    (function () {
+      const codeFromUrl = getQueryParam("code");
+      if (codeFromUrl) {
+        document.getElementById("code-input").value = codeFromUrl;
+        consultarCodigo(codeFromUrl);
+      }
+    })();
+
+    // Validação via formulário (digitando o código)
+    const form = document.getElementById("form-validacao");
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const code = document.getElementById("code-input").value.trim();
+      consultarCodigo(code);
+    });
+  </script>
+</body>
+</html>

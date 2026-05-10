@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gerar Certificado</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 30px auto;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+    }
+    button {
+      margin-top: 15px;
+      padding: 10px 15px;
+      cursor: pointer;
+    }
+    #resultado {
+      margin-top: 30px;
+      border-top: 1px solid #ccc;
+      padding-top: 20px;
+    }
+    #qr {
+      margin-top: 10px;
+    }
+    .code-box {
+      font-family: monospace;
+      background: #f4f4f4;
+      padding: 5px 8px;
+      display: inline-block;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Gerar Certificado</h1>
+
+  <form id="form-cert">
+    <label>
+      Nome do Aluno:
+      <input type="text" name="nome" required />
+    </label>
+
+    <label>
+      Curso:
+      <input type="text" name="curso" required />
+    </label>
+
+    <label>
+      Data (ex: 09/05/2026):
+      <input type="text" name="data" required />
+    </label>
+
+    <button type="submit">Gerar Código e QR Code</button>
+  </form>
+
+  <div id="resultado" style="display: none;">
+    <h2>Certificado gerado</h2>
+    <p><strong>Código:</strong> <span id="code" class="code-box"></span></p>
+    <p><strong>Link de validação:</strong> <a id="validation-link" href="#" target="_blank"></a></p>
+    <div>
+      <strong>QR Code:</strong>
+      <div id="qr"></div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("form-cert");
+    const resultadoDiv = document.getElementById("resultado");
+    const codeSpan = document.getElementById("code");
+    const validationLink = document.getElementById("validation-link");
+    const qrDiv = document.getElementById("qr");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const formData = new FormData(form);
+      const data = {
+        nome: formData.get("nome"),
+        curso: formData.get("curso"),
+        data: formData.get("data"),
+      };
+
+      try {
+        const res = await fetch("/api/certificados", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.error || "Erro ao gerar certificado.");
+          return;
+        }
+
+        const json = await res.json();
+
+        codeSpan.textContent = json.code;
+        validationLink.textContent = json.validationUrl;
+        validationLink.href = json.validationUrl;
+
+        // QR Code
+        qrDiv.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = json.qrDataUrl;
+        img.alt = "QR Code de validação";
+        qrDiv.appendChild(img);
+
+        // Link para o PDF (certificado)
+        let pdfLinkEl = document.getElementById("pdf-link");
+        if (!pdfLinkEl) {
+          pdfLinkEl = document.createElement("p");
+          pdfLinkEl.id = "pdf-link";
+          resultadoDiv.appendChild(pdfLinkEl);
+        }
+        pdfLinkEl.innerHTML = `<strong>PDF do certificado:</strong> <a href="${json.pdfUrl}" target="_blank">Abrir certificado em PDF</a>`;
+
+        resultadoDiv.style.display = "block";
+      } catch (err) {
+        console.error(err);
+        alert("Erro de conexão ao gerar certificado.");
+      }
+    });
+  </script>
+</body>
+</html>
